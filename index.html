@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Phi Template Infinite Zoom — Opposite Family Rainbow</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --panel: rgba(10, 12, 18, 0.88);
+    --muted: rgba(210, 220, 240, 0.66);
+    --accent: #75efe6;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: #000;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  canvas { display: block; width: 100%; height: 100%; background: #000; }
+  #panel {
+    position: fixed; top: 14px; left: 14px;
+    width: min(370px, calc(100vw - 28px));
+    padding: 14px; border-radius: 14px;
+    border: 1px solid rgba(255,255,255,.14);
+    background: rgba(10, 12, 18, 0.88);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 14px 45px rgba(0,0,0,.4);
+    transition: opacity .18s ease, transform .18s ease;
+    user-select: none;
+  }
+  #panel.hidden { opacity: 0; pointer-events: none; transform: translateY(-8px); }
+  h1 { margin: 0 0 4px; font-size: 17px; letter-spacing: .03em; font-weight: 680; }
+  .sub { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+  .formula {
+    padding: 9px 10px; margin-bottom: 12px; border-radius: 10px;
+    background: rgba(255,255,255,.045); color: rgba(235,241,255,.88);
+    font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .row {
+    display: grid; grid-template-columns: 114px 1fr 58px; align-items: center;
+    gap: 8px; margin: 8px 0; font-size: 12px;
+  }
+  .row output {
+    color: var(--accent); text-align: right;
+    font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent); }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 10px; margin-top: 11px; font-size: 12px; }
+  label.check { display: flex; gap: 7px; align-items: center; color: rgba(235,241,255,.84); }
+  input[type="checkbox"] { accent-color: var(--accent); }
+  .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  button {
+    appearance: none; border: 1px solid rgba(255,255,255,.15); border-radius: 9px;
+    background: rgba(255,255,255,.06); color: rgba(245,248,255,.9);
+    padding: 8px 10px; font-weight: 620; cursor: pointer;
+  }
+  button:hover { background: rgba(255,255,255,.10); }
+  .hint { margin-top: 10px; color: rgba(210,220,240,.52); font-size: 10px; line-height: 1.45; }
+</style>
+</head>
+<body>
+<canvas id="canvas"></canvas>
+
+<section id="panel">
+  <h1>Phi Template Infinite Zoom</h1>
+  <p class="sub">The two phi-scaled circle families cycle through the rainbow on opposite colors.</p>
+
+  <div class="formula">
+    R = φ^(t − n)<br>
+    r = R / φ<br>
+    d = φ²R<br>
+    large hue = H + n·Δ<br>
+    small hue = H + n·Δ + phase
+  </div>
+
+  <div class="row"><label for="speed">Zoom speed</label><input id="speed" type="range" min="0.05" max="1.8" step="0.01" value="0.42"><output id="speedOut">0.42</output></div>
+  <div class="row"><label for="lineWidth">Line width</label><input id="lineWidth" type="range" min="0.25" max="3" step="0.05" value="1.00"><output id="lineWidthOut">1.00</output></div>
+  <div class="row"><label for="opacity">Opacity</label><input id="opacity" type="range" min="0.08" max="1" step="0.01" value="0.86"><output id="opacityOut">0.86</output></div>
+  <div class="row"><label for="rotation">Rotation</label><input id="rotation" type="range" min="-180" max="180" step="0.1" value="0"><output id="rotationOut">0.0°</output></div>
+  <div class="row"><label for="rainbowRate">Palette drift</label><input id="rainbowRate" type="range" min="0" max="120" step="1" value="18"><output id="rainbowRateOut">18°</output></div>
+  <div class="row"><label for="ringStep">Ring hue step</label><input id="ringStep" type="range" min="2" max="60" step="1" value="14"><output id="ringStepOut">14°</output></div>
+  <div class="row"><label for="familyPhase">Family phase</label><input id="familyPhase" type="range" min="0" max="360" step="1" value="180"><output id="familyPhaseOut">180°</output></div>
+
+  <div class="checks">
+    <label class="check"><input id="animatePalette" type="checkbox" checked> Animate palette</label>
+    <label class="check"><input id="glow" type="checkbox" checked> Soft glow</label>
+    <label class="check"><input id="showCenter" type="checkbox" checked> Center star</label>
+    <label class="check"><input id="pauseOnClick" type="checkbox"> Click to pause</label>
+    <label class="check"><input id="blackCenter" type="checkbox"> Darker center fade</label>
+    <label class="check"><input id="boostGlow" type="checkbox"> Stronger glow</label>
+  </div>
+
+  <div class="buttons">
+    <button id="playPause">Pause</button>
+    <button id="reset">Reset</button>
+  </div>
+
+  <div class="hint">
+    H hides controls · space pauses · each inward ring advances through hue, and the large/small circle families begin on opposite colors by default.
+  </div>
+</section>
+
+<script>
+(() => {
+  "use strict";
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  const DEG = Math.PI / 180;
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  const panel = document.getElementById("panel");
+
+  const ui = {
+    speed: document.getElementById("speed"),
+    lineWidth: document.getElementById("lineWidth"),
+    opacity: document.getElementById("opacity"),
+    rotation: document.getElementById("rotation"),
+    rainbowRate: document.getElementById("rainbowRate"),
+    ringStep: document.getElementById("ringStep"),
+    familyPhase: document.getElementById("familyPhase"),
+    animatePalette: document.getElementById("animatePalette"),
+    glow: document.getElementById("glow"),
+    showCenter: document.getElementById("showCenter"),
+    pauseOnClick: document.getElementById("pauseOnClick"),
+    blackCenter: document.getElementById("blackCenter"),
+    boostGlow: document.getElementById("boostGlow"),
+    speedOut: document.getElementById("speedOut"),
+    lineWidthOut: document.getElementById("lineWidthOut"),
+    opacityOut: document.getElementById("opacityOut"),
+    rotationOut: document.getElementById("rotationOut"),
+    rainbowRateOut: document.getElementById("rainbowRateOut"),
+    ringStepOut: document.getElementById("ringStepOut"),
+    familyPhaseOut: document.getElementById("familyPhaseOut"),
+    playPause: document.getElementById("playPause"),
+    reset: document.getElementById("reset")
+  };
+
+  let cssWidth = 1, cssHeight = 1, dpr = 1;
+  let lastTime = performance.now();
+  let elapsed = 0;
+  let depth = 0;
+  let paused = false;
+
+  function updateOutputs() {
+    ui.speedOut.value = Number(ui.speed.value).toFixed(2);
+    ui.lineWidthOut.value = Number(ui.lineWidth.value).toFixed(2);
+    ui.opacityOut.value = Number(ui.opacity.value).toFixed(2);
+    ui.rotationOut.value = Number(ui.rotation.value).toFixed(1) + "°";
+    ui.rainbowRateOut.value = Math.round(Number(ui.rainbowRate.value)) + "°";
+    ui.ringStepOut.value = Math.round(Number(ui.ringStep.value)) + "°";
+    ui.familyPhaseOut.value = Math.round(Number(ui.familyPhase.value)) + "°";
+    ui.playPause.textContent = paused ? "Play" : "Pause";
+  }
+
+  function readSettings() {
+    return {
+      speed: Number(ui.speed.value),
+      lineWidth: Number(ui.lineWidth.value),
+      opacity: Number(ui.opacity.value),
+      rotation: Number(ui.rotation.value) * DEG,
+      rainbowRate: Number(ui.rainbowRate.value),
+      ringStep: Number(ui.ringStep.value),
+      familyPhase: Number(ui.familyPhase.value),
+      animatePalette: ui.animatePalette.checked,
+      glow: ui.glow.checked,
+      showCenter: ui.showCenter.checked,
+      blackCenter: ui.blackCenter.checked,
+      boostGlow: ui.boostGlow.checked
+    };
+  }
+
+  function resize() {
+    cssWidth = window.innerWidth;
+    cssHeight = window.innerHeight;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(cssWidth * dpr);
+    canvas.height = Math.round(cssHeight * dpr);
+    canvas.style.width = cssWidth + "px";
+    canvas.style.height = cssHeight + "px";
+    draw();
+  }
+
+  function drawCircle(x, y, r, stroke, lineWidth) {
+    if (r < 0.22) return;
+    if (x + r < -8 || x - r > cssWidth + 8 || y + r < -8 || y - r > cssHeight + 8) return;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+  }
+
+  function familyRingColor(level, family, settings, baseHue) {
+    const familyOffset = family === "large" ? 0 : settings.familyPhase;
+    const hue = (baseHue + level * settings.ringStep + familyOffset) % 360;
+    return `hsla(${hue}, 96%, 72%, ${settings.opacity})`;
+  }
+
+  function drawCenterStar(settings, baseHue) {
+    const cx = cssWidth / 2;
+    const cy = cssHeight / 2;
+    const stroke = `hsla(${(baseHue + 180) % 360}, 100%, 78%, ${Math.min(0.98, settings.opacity)})`;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 0.85;
+    for (let i = 0; i < 5; i++) {
+      const a1 = settings.rotation + (-18 + 72 * i) * DEG;
+      const a2 = settings.rotation + (18 + 72 * i) * DEG;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(12 * Math.cos(a1), 12 * Math.sin(a1)); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(12 * Math.cos(a2), 12 * Math.sin(a2)); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function draw() {
+    const s = readSettings();
+    const baseHue = (s.animatePalette ? elapsed * s.rainbowRate : 0) % 360;
+
+    ctx.save();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, cssWidth, cssHeight);
+
+    if (s.glow) {
+      ctx.shadowBlur = s.boostGlow ? 16 : 9;
+      ctx.shadowColor = `hsla(${baseHue}, 100%, 70%, ${s.boostGlow ? 0.48 : 0.35})`;
+    } else {
+      ctx.shadowBlur = 0;
+    }
+
+    const base = Math.min(cssWidth, cssHeight) * 0.46 / (PHI * PHI + 1);
+    const cx = cssWidth / 2;
+    const cy = cssHeight / 2;
+    const n0 = Math.floor(depth) - 5;
+    const n1 = Math.floor(depth) + 70;
+
+    for (let n = n0; n <= n1; n++) {
+      const largeRadius = Math.pow(PHI, depth - n) * base;
+      const smallRadius = largeRadius / PHI;
+      const orbit = PHI * PHI * largeRadius;
+      if (orbit - largeRadius > Math.max(cssWidth, cssHeight) * 1.65) continue;
+
+      const largeStroke = familyRingColor(n, "large", s, baseHue);
+      const smallStroke = familyRingColor(n, "small", s, baseHue);
+
+      for (let k = 0; k < 5; k++) {
+        const aLarge = s.rotation + (18 + 72 * k) * DEG;
+        const aSmall = s.rotation + (-18 + 72 * k) * DEG;
+
+        drawCircle(cx + orbit * Math.cos(aLarge), cy + orbit * Math.sin(aLarge), largeRadius, largeStroke, s.lineWidth);
+        drawCircle(cx + orbit * Math.cos(aSmall), cy + orbit * Math.sin(aSmall), smallRadius, smallStroke, s.lineWidth);
+      }
+    }
+
+    ctx.shadowBlur = 0;
+
+    if (s.blackCenter) {
+      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.min(cssWidth, cssHeight) * 0.17);
+      grad.addColorStop(0, "rgba(0,0,0,0.55)");
+      grad.addColorStop(0.65, "rgba(0,0,0,0.12)");
+      grad.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, Math.min(cssWidth, cssHeight) * 0.17, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (s.showCenter) drawCenterStar(s, baseHue);
+    ctx.restore();
+  }
+
+  function tick(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (!paused) {
+      elapsed += dt;
+      depth += dt * Number(ui.speed.value);
+    }
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  function togglePause() { paused = !paused; updateOutputs(); }
+
+  ui.playPause.addEventListener("click", togglePause);
+  ui.reset.addEventListener("click", () => { depth = 0; elapsed = 0; draw(); });
+
+  for (const input of [ui.speed, ui.lineWidth, ui.opacity, ui.rotation, ui.rainbowRate, ui.ringStep, ui.familyPhase, ui.animatePalette, ui.glow, ui.showCenter, ui.pauseOnClick, ui.blackCenter, ui.boostGlow]) {
+    input.addEventListener("input", () => { updateOutputs(); draw(); });
+  }
+
+  canvas.addEventListener("click", () => {
+    if (ui.pauseOnClick.checked) togglePause();
+  });
+
+  window.addEventListener("keydown", (event) => {
+    if (event.key.toLowerCase() === "h") panel.classList.toggle("hidden");
+    if (event.key === " ") { event.preventDefault(); togglePause(); }
+  });
+
+  window.addEventListener("resize", resize);
+
+  updateOutputs();
+  resize();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
